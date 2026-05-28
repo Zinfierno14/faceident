@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Registrar Persona — FaceIdent</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0a0a0f; color: #fff; font-family: 'Segoe UI', sans-serif; min-height: 100vh; }
+        header {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            padding: 20px 40px;
+            display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 1px solid #0f3460;
+        }
+        header h1 { font-size: 1.5rem; color: #00d4ff; }
+        header nav a { color: #aaa; text-decoration: none; margin-left: 20px; }
+        header nav a:hover { color: #00d4ff; }
+
+        .container { max-width: 600px; margin: 50px auto; padding: 20px; }
+        .card {
+            background: #12122a;
+            border: 1px solid #0f3460;
+            border-radius: 16px;
+            padding: 40px;
+        }
+        h2 { color: #00d4ff; margin-bottom: 30px; text-align: center; }
+
+        .form-group { margin-bottom: 20px; }
+        label { display: block; color: #aaa; margin-bottom: 8px; }
+        input[type=text] {
+            width: 100%; padding: 12px 16px;
+            background: #1a1a2e; border: 1px solid #0f3460;
+            border-radius: 8px; color: #fff; font-size: 1rem;
+        }
+        input[type=text]:focus { outline: none; border-color: #00d4ff; }
+
+        video { width: 100%; border-radius: 12px; border: 2px solid #0f3460; margin: 15px 0; }
+        canvas { display: none; }
+
+        .btn {
+            width: 100%; padding: 14px;
+            border-radius: 8px; border: none;
+            cursor: pointer; font-size: 1rem; font-weight: bold;
+            transition: all 0.3s; margin-top: 10px;
+        }
+        .btn-primary { background: #00d4ff; color: #000; }
+        .btn-primary:hover { background: #00b8d9; }
+        .btn-success { background: #2ed573; color: #000; }
+        .btn-danger { background: #ff4757; color: #fff; }
+
+        #preview { width: 100%; border-radius: 8px; margin-top: 10px; display: none; }
+        #mensaje {
+            margin-top: 20px; padding: 15px;
+            border-radius: 8px; text-align: center;
+            display: none;
+        }
+        #mensaje.ok { background: rgba(46,213,115,0.15); border: 1px solid #2ed573; color: #2ed573; display: block; }
+        #mensaje.err { background: rgba(255,71,87,0.15); border: 1px solid #ff4757; color: #ff4757; display: block; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>⚡ FACEIDENT</h1>
+    <nav>
+        <a href="/">← Volver</a>
+    </nav>
+</header>
+
+<div class="container">
+    <div class="card">
+        <h2>➕ Registrar Nueva Persona</h2>
+
+        <div class="form-group">
+            <label>DNI (8 dígitos)</label>
+            <input type="text" id="dni" placeholder="Ej: 12345678" maxlength="8">
+        </div>
+        <div class="form-group">
+            <label>Nombre completo</label>
+            <input type="text" id="nombre" placeholder="Ej: Juan Pérez López">
+        </div>
+
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas"></canvas>
+        <img id="preview">
+
+        <button class="btn btn-primary" onclick="iniciarCamara()">🎥 Abrir Cámara</button>
+        <button class="btn btn-success" onclick="capturar()">📸 Capturar Foto</button>
+        <button class="btn btn-primary" onclick="registrar()" id="btnRegistrar" style="display:none">✅ Registrar Persona</button>
+
+        <div id="mensaje"></div>
+    </div>
+</div>
+
+<script>
+let stream = null;
+let fotoBase64 = null;
+
+async function iniciarCamara() {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    document.getElementById('video').srcObject = stream;
+    document.getElementById('preview').style.display = 'none';
+}
+
+function capturar() {
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    fotoBase64 = canvas.toDataURL('image/jpeg');
+
+    const preview = document.getElementById('preview');
+    preview.src = fotoBase64;
+    preview.style.display = 'block';
+    document.getElementById('btnRegistrar').style.display = 'block';
+
+    if (stream) stream.getTracks().forEach(t => t.stop());
+}
+
+async function registrar() {
+    const dni = document.getElementById('dni').value.trim();
+    const nombre = document.getElementById('nombre').value.trim();
+    const msg = document.getElementById('mensaje');
+
+    if (!dni || dni.length !== 8) {
+        msg.className = 'err';
+        msg.textContent = '❌ El DNI debe tener 8 dígitos';
+        return;
+    }
+    if (!nombre) {
+        msg.className = 'err';
+        msg.textContent = '❌ Ingresa el nombre';
+        return;
+    }
+    if (!fotoBase64) {
+        msg.className = 'err';
+        msg.textContent = '❌ Captura una foto primero';
+        return;
+    }
+
+    msg.className = '';
+    msg.textContent = '⏳ Registrando...';
+    msg.style.display = 'block';
+
+    const res = await fetch('/api/registrar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dni, nombre, foto: fotoBase64 })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+        msg.className = 'ok';
+        msg.tex

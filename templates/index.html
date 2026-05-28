@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GRUPAZO PRO SISTEMAS INTELIGENTES — Sistema de Reconocimiento Facial</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0a0a0f; color: #fff; font-family: 'Segoe UI', sans-serif; min-height: 100vh; }
+        
+        header {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            padding: 20px 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #0f3460;
+        }
+        header h1 { font-size: 1.5rem; color: #00d4ff; letter-spacing: 2px; }
+        header nav a {
+            color: #aaa;
+            text-decoration: none;
+            margin-left: 20px;
+            transition: color 0.3s;
+        }
+        header nav a:hover { color: #00d4ff; }
+
+        .hero {
+            text-align: center;
+            padding: 60px 20px 40px;
+        }
+        .hero h2 { font-size: 2.5rem; margin-bottom: 10px; }
+        .hero h2 span { color: #00d4ff; }
+        .hero p { color: #888; font-size: 1.1rem; }
+
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            justify-content: center;
+        }
+        .tab {
+            padding: 12px 30px;
+            border-radius: 30px;
+            border: 1px solid #0f3460;
+            background: transparent;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        .tab.active {
+            background: #00d4ff;
+            color: #000;
+            font-weight: bold;
+            border-color: #00d4ff;
+        }
+
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        .card {
+            background: #12122a;
+            border: 1px solid #0f3460;
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 20px;
+        }
+
+        /* CÁMARA */
+        .camera-wrap {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        #videoFeed {
+            width: 100%;
+            border-radius: 12px;
+            border: 2px solid #0f3460;
+        }
+        .camera-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            padding: 15px;
+        }
+
+        .btn {
+            padding: 12px 28px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        .btn-primary { background: #00d4ff; color: #000; }
+        .btn-primary:hover { background: #00b8d9; transform: translateY(-1px); }
+        .btn-danger { background: #ff4757; color: #fff; }
+        .btn-success { background: #2ed573; color: #000; }
+
+        .btn-group { display: flex; gap: 10px; justify-content: center; margin-top: 15px; }
+
+        /* RESULTADO */
+        #resultado {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 12px;
+            display: none;
+        }
+        #resultado.found {
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid #00d4ff;
+            display: block;
+        }
+        #resultado.notfound {
+            background: rgba(255, 71, 87, 0.1);
+            border: 1px solid #ff4757;
+            display: block;
+        }
+        .dato-row { display: flex; margin: 8px 0; }
+        .dato-label { color: #888; width: 180px; flex-shrink: 0; }
+        .dato-value { color: #fff; font-weight: bold; }
+
+        /* UPLOAD */
+        .upload-area {
+            border: 2px dashed #0f3460;
+            border-radius: 12px;
+            padding: 50px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover { border-color: #00d4ff; background: rgba(0,212,255,0.05); }
+        .upload-area p { color: #888; margin-top: 10px; }
+        #previewFoto { max-width: 300px; border-radius: 8px; margin: 15px auto; display: none; }
+
+        /* PERSONAS */
+        .personas-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .persona-card {
+            background: #1a1a2e;
+            border: 1px solid #0f3460;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .persona-avatar {
+            width: 60px; height: 60px;
+            background: #00d4ff;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; font-weight: bold;
+            color: #000; margin: 0 auto 10px;
+        }
+        .spinner { display: none; text-align: center; padding: 20px; color: #00d4ff; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>⚡ FACEIDENT</h1>
+    <nav>
+        <a href="/">Inicio</a>
+        <a href="/registro">Registrar Persona</a>
+    </nav>
+</header>
+
+<div class="hero">
+    <h2>Sistema de <span>Reconocimiento Facial</span></h2>
+    <p>Identifica personas en tiempo real usando inteligencia artificial</p>
+</div>
+
+<div class="container">
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('camara')">📷 Cámara en Vivo</button>
+        <button class="tab" onclick="switchTab('foto')">📁 Subir Foto</button>
+        <button class="tab" onclick="switchTab('personas')">👥 Personas Registradas</button>
+    </div>
+
+    <!-- TAB CÁMARA -->
+    <div id="tab-camara" class="panel active">
+        <div class="card">
+            <div class="camera-wrap">
+                <video id="videoFeed" autoplay playsinline></video>
+                <canvas id="canvas" style="display:none"></canvas>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="iniciarCamara()">🎥 Iniciar Cámara</button>
+                <button class="btn btn-success" onclick="capturarYAnalizar()">🔍 Analizar Rostro</button>
+                <button class="btn btn-danger" onclick="detenerCamara()">⏹ Detener</button>
+            </div>
+            <div class="spinner" id="spinnerCamara">⏳ Analizando rostro...</div>
+            <div id="resultado"></div>
+        </div>
+    </div>
+
+    <!-- TAB FOTO -->
+    <div id="tab-foto" class="panel">
+        <div class="card">
+            <div class="upload-area" onclick="document.getElementById('inputFoto').click()">
+                <div style="font-size:3rem">📁</div>
+                <p>Haz clic para subir una foto o arrastra aquí</p>
+                <p style="font-size:0.85rem; margin-top:5px">JPG, PNG hasta 10MB</p>
+            </div>
+            <input type="file" id="inputFoto" accept="image/*" style="display:none" onchange="previewYAnalizar(event)">
+            <img id="previewFoto">
+            <div class="spinner" id="spinnerFoto">⏳ Analizando imagen...</div>
+            <div id="resultadoFoto"></div>
+        </div>
+    </div>
+
+    <!-- TAB PERSONAS -->
+    <div id="tab-personas" class="panel">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px">
+                <h3>Personas en el sistema</h3>
+                <button class="btn btn-primary" onclick="cargarPersonas()">🔄 Actualizar</button>
+            </div>
+            <div id="listaPersonas" class="personas-grid"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+let stream = null;
+
+function switchTab(tab) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    event.target.classList.add('active');
+    if (tab === 'personas') cargarPersonas();
+}
+
+async function iniciarCamara() {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        document.getElementById('videoFeed').srcObject = stream;
+    } catch(e) {
+        alert('No se pudo acceder a la cámara: ' + e.message);
+    }
+}
+
+function detenerCamara() {
+    if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+    }
+}
+
+async function capturarYAnalizar() {
+    const video = document.getElementById('videoFeed');
+    const canvas = document.getElementById('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+
+    canvas.toBlob(async (blob) => {
+        const spinner = document.getElementById('spinnerCamara');
+        spinner.style.display = 'block';
+
+        const formData = new FormData();
+        formData.append('foto', blob, 'captura.jpg');
+
+        const res = await fetch('/api/analizar-foto', { method: 'POST', body: formData });
+        const data = await res.json();
+        spinner.style.display = 'none';
+        mostrarResultado(data, 'resultado');
+    }, 'image/jpeg');
+}
+
+async function previewYAnalizar(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const preview = document.getElementById('previewFoto');
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+
+    const spinner = document.getElementById('spinnerFoto');
+    spinner.style.display = 'block';
+
+    const formData = new FormData();
+    formData.append('foto', file);
+
+    const res = await fetch('/api/analizar-foto', { method: 'POST', body: formData });
+    const data = await res.json();
+    spinner.style.display = 'none';
+    mostrarResultado(data, 'resultadoFoto');
+}
+
+function mostrarResultado(data, elementId) {
+    const el = document.getElementById(elementId);
+    if (data.success) {
+        const d = data.datos;
+        el.className = 'found';
+        el.innerHTML = `
+            <h3 style="color:#00d4ff; margin-bottom:15px">✅ Persona Identificada</h3>
+            <div class="dato-row"><span class="dato-label">Nombre completo:</span><span class="dato-value">${d.nombre_completo || '—'}</span></div>
+            <div class="dato-row"><span class="dato-label">DNI:</span><span class="dato-value">${d.numero || data.dni}</span></div>
+            <div class="dato-row"><span class="dato-label">Apellido Paterno:</span><span class="dato-value">${d.apellido_paterno || '—'}</span></div>
+            <div class="dato-row"><span class="dato-label">Apellido Materno:</span><span class="dato-value">${d.apellido_materno || '—'}</span></div>
+        `;
+    } else {
+        el.className = 'notfound';
+        el.innerHTML = `<h3 style="color:#ff4757">❌ ${data.mensaje || 'Persona no encontrada en el sistema'}</h3>`;
+    }
+}
+
+async function cargarPersonas() {
+    const res = await fetch('/api/personas');
+    const data = await res.json();
+    const lista = document.getElementById('listaPersonas');
+
+    if (data.personas.length === 0) {
+        lista.innerHTML = '<p style="color:#888">No hay personas registradas aún.</p>';
+        return;
+    }
+
+    lista.innerHTML = data.personas.map(p => `
+        <div class="persona-card">
+            <div class="persona-avatar">${p.nombre.charAt(0)}</div>
+            <div style="font-weight:bold">${p.nombre}</div>
+            <div style="color:#888; font-size:0.85rem; margin-top:5px">DNI: ${p.dni}</div>
+        </div>
+    `).join('');
+}
+</script>
+
+</body>
+</html>
